@@ -54,6 +54,16 @@
     return ICONS[(found && found.icon) || 'tag'] || ICONS.tag;
   }
 
+  function categoryColorClass(catName) {
+    const slug = String(catName || 'other').toLowerCase().replace(/[^a-z0-9]/g, '');
+    return `cat-${slug}`;
+  }
+
+  function avatarColorClass(memberId) {
+    const idx = state.db.members.findIndex((m) => m.id === memberId);
+    return `avatar-${idx >= 0 ? idx % 4 : 0}`;
+  }
+
   function esc(str) {
     return String(str ?? '')
       .replace(/&/g, '&amp;')
@@ -492,7 +502,7 @@
                 (m) => `
               <button type="button" class="pick-member-btn" data-action="pick-member" data-member-id="${esc(m.id)}">
                 <span class="row-gap">
-                  <span class="avatar">${esc(initials(m.name))}</span>
+                  <span class="avatar ${avatarColorClass(m.id)}">${esc(initials(m.name))}</span>
                   <span style="font-size:16px; font-weight:600;">${esc(m.name)}</span>
                   ${isManager(m) ? '<span class="badge-manager">Manager</span>' : ''}
                 </span>
@@ -502,6 +512,10 @@
               )
               .join('')}
           </div>
+          <div class="divider"></div>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="reset-flat">
+            Clear local flat data &amp; create / join another flat
+          </button>
         </div>
       </main>
     `;
@@ -531,15 +545,20 @@
       ${renderHeader({
         title: flat.name,
         subtitle: `${state.db.members.length} members • Signed in as ${me ? me.name : ''}`,
-        rightHtml: `<button type="button" class="chip" data-action="open-ai-panel">${ICONS.sparkles} Ask AI</button>`,
+        rightHtml: `
+          <div class="row-gap">
+            <button type="button" class="chip" data-action="open-ai-panel">${ICONS.sparkles} Ask AI</button>
+            <button type="button" class="chip" data-action="reset-flat" title="Clear local flat data to create or join another flat">Switch Flat</button>
+          </div>
+        `,
       })}
       <main class="screen with-nav">
         <div class="summary-grid">
-          <div class="summary-card">
+          <div class="summary-card total-card">
             <span class="summary-card-label">Total shared</span>
             <span class="summary-card-val">${M.formatPaise(totalExpenses)}</span>
           </div>
-          <div class="summary-card">
+          <div class="summary-card contrib-card">
             <span class="summary-card-label">Your contribution</span>
             <span class="summary-card-val">${M.formatPaise(myStats.paid)}</span>
           </div>
@@ -547,7 +566,7 @@
             <span class="summary-card-label">Your balance (${netLabel})</span>
             <span class="summary-card-val ${netClass}">${net === 0 ? '₹0' : (net > 0 ? '+' : '−') + M.formatPaise(Math.abs(net))}</span>
           </div>
-          <div class="summary-card">
+          <div class="summary-card pending-card">
             <span class="summary-card-label">Pending settlements</span>
             <span class="summary-card-val">${transfers.length}</span>
           </div>
@@ -558,11 +577,11 @@
             ${ICONS.plus}
             <span>Add Expense</span>
           </button>
-          <button type="button" class="quick-action-btn" data-action="nav" data-screen="balances">
+          <button type="button" class="quick-action-btn qa-balances" data-action="nav" data-screen="balances">
             ${ICONS.balances}
             <span>View Balances</span>
           </button>
-          <button type="button" class="quick-action-btn" data-action="nav" data-screen="expenses">
+          <button type="button" class="quick-action-btn qa-expenses" data-action="nav" data-screen="expenses">
             ${ICONS.expenses}
             <span>Expense History</span>
           </button>
@@ -621,7 +640,7 @@
                   const payerName = getMemberName(e.paid_by);
                   return `
                   <button type="button" class="tx-row" data-action="open-expense-detail" data-expense-id="${esc(e.id)}" style="width:100%; border:none; text-align:left; font-family:inherit;">
-                    <div class="tx-icon">${categoryIcon(e.category)}</div>
+                    <div class="tx-icon ${categoryColorClass(e.category)}">${categoryIcon(e.category)}</div>
                     <div class="tx-body">
                       <div class="tx-title">${esc(e.description)}</div>
                       <div class="tx-meta">${esc(e.category)} • Paid by ${esc(payerName)} • ${esc(formatDateDisplay(e.date))}</div>
@@ -718,7 +737,7 @@
               return `
                 <div class="custom-split-row">
                   <span class="row-gap">
-                    <span class="avatar sm">${esc(initials(m.name))}</span>
+                    <span class="avatar sm ${avatarColorClass(m.id)}">${esc(initials(m.name))}</span>
                     <span style="font-weight:600; font-size:14px;">${esc(m.name)}</span>
                   </span>
                   <div class="row-gap" style="width:130px;">
@@ -997,7 +1016,7 @@
                 return `
                 <div class="summary-line">
                   <span class="row-gap">
-                    <span class="avatar sm">${esc(initials(m.name))}</span>
+                    <span class="avatar sm ${avatarColorClass(m.id)}">${esc(initials(m.name))}</span>
                     <span style="font-weight:600;">${esc(m.name)}${me && me.id === m.id ? ' (You)' : ''}</span>
                   </span>
                   <span class="tabular ${cls}" style="font-weight:700;">${txt}</span>
@@ -1105,7 +1124,7 @@
               .map(
                 (e) => `
               <button type="button" class="tx-row" data-action="open-expense-detail" data-expense-id="${esc(e.id)}" style="width:100%; border:none; text-align:left; font-family:inherit;">
-                <div class="tx-icon">${categoryIcon(e.category)}</div>
+                <div class="tx-icon ${categoryColorClass(e.category)}">${categoryIcon(e.category)}</div>
                 <div class="tx-body">
                   <div class="tx-title">${esc(e.description)}</div>
                   <div class="tx-meta">${esc(e.category)} • Paid by ${esc(getMemberName(e.paid_by))} • ${esc(formatDateDisplay(e.date))}</div>
@@ -1146,7 +1165,7 @@
                 (m) => `
               <div class="summary-line" style="padding:6px 0;">
                 <span class="row-gap">
-                  <span class="avatar sm">${esc(initials(m.name))}</span>
+                  <span class="avatar sm ${avatarColorClass(m.id)}">${esc(initials(m.name))}</span>
                   <span style="font-weight:600;">${esc(m.name)}</span>
                   ${isManager(m) ? '<span class="badge-manager">Flat Manager</span>' : ''}
                 </span>
@@ -1197,9 +1216,9 @@
         </section>
 
         <section class="card stack-sm">
-          <h2 class="section-title">Reset Flat</h2>
+          <h2 class="section-title">Clear Local Flat Data</h2>
           <p class="helper">Clear local flat data on this browser to create or join another flat.</p>
-          <button type="button" class="btn btn-danger btn-sm" data-action="reset-flat">Leave / Reset Flat</button>
+          <button type="button" class="btn btn-danger btn-sm" data-action="reset-flat">Clear Local Flat Data &amp; Start Over</button>
         </section>
       </main>
       ${renderBottomNav('settings')}

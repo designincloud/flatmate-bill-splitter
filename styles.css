@@ -1515,3 +1515,78 @@ html, body {
   border-color: var(--primary);
   color: var(--primary);
 }
+
+/* --- Richer SaaS Color Accents (Categories, Avatars, Summary Cards) --- */
+.app-header {
+  background: linear-gradient(135deg, #183D32 0%, #235345 100%);
+  color: #FFFFFF;
+  border-bottom: none;
+}
+
+.app-header .header-title {
+  color: #FFFFFF;
+}
+
+.app-header .header-subtitle {
+  color: #DDECE4;
+}
+
+.app-header .icon-btn.plain {
+  color: #FFFFFF;
+}
+
+.app-header .chip {
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.app-header .chip:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.summary-card.total-card {
+  background: linear-gradient(135deg, #EEF2FF 0%, #FFFFFF 100%);
+  border-color: #C7D2FE;
+}
+.summary-card.total-card .summary-card-label { color: #4338CA; }
+.summary-card.total-card .summary-card-val { color: #312E81; }
+
+.summary-card.contrib-card {
+  background: linear-gradient(135deg, #FFFBEB 0%, #FFFFFF 100%);
+  border-color: #FDE68A;
+}
+.summary-card.contrib-card .summary-card-label { color: #B45309; }
+.summary-card.contrib-card .summary-card-val { color: #78350F; }
+
+.summary-card.highlight {
+  background: linear-gradient(135deg, #DDECE4 0%, #FFFFFF 100%);
+  border-color: #9BC5B0;
+}
+
+.summary-card.pending-card {
+  background: linear-gradient(135deg, #F0F9FF 0%, #FFFFFF 100%);
+  border-color: #BAE6FD;
+}
+.summary-card.pending-card .summary-card-label { color: #0369A1; }
+.summary-card.pending-card .summary-card-val { color: #0C4A6E; }
+
+/* Category Icon Colors */
+.tx-icon.cat-groceries, .cat-chip.cat-groceries.active { background: #ECFDF5; color: #059669; border-color: #A7F3D0; }
+.tx-icon.cat-electricity, .cat-chip.cat-electricity.active { background: #FFFBEB; color: #D97706; border-color: #FDE68A; }
+.tx-icon.cat-rent, .cat-chip.cat-rent.active { background: #EEF2FF; color: #4F46E5; border-color: #C7D2FE; }
+.tx-icon.cat-wifi, .cat-chip.cat-wifi.active { background: #F0F9FF; color: #0284C7; border-color: #BAE6FD; }
+.tx-icon.cat-food, .cat-chip.cat-food.active { background: #FFF7ED; color: #EA580C; border-color: #FED7AA; }
+.tx-icon.cat-cleaning, .cat-chip.cat-cleaning.active { background: #F0FDFA; color: #0D9488; border-color: #99F6E4; }
+.tx-icon.cat-transport, .cat-chip.cat-transport.active { background: #FAF5FF; color: #9333EA; border-color: #E9D5FF; }
+.tx-icon.cat-other, .cat-chip.cat-other.active { background: #F1F5F9; color: #475569; border-color: #CBD5E1; }
+
+/* Distinct Member Avatar Colors */
+.avatar.avatar-0 { background: #DDECE4; color: #183D32; }
+.avatar.avatar-1 { background: #E0E7FF; color: #3730A3; }
+.avatar.avatar-2 { background: #FFEDD5; color: #9A3412; }
+.avatar.avatar-3 { background: #FCE7F3; color: #9D174D; }
+
+/* Quick Actions Colorful Icon Tints */
+.quick-action-btn.qa-balances svg { color: #0284C7; }
+.quick-action-btn.qa-expenses svg { color: #7C3AED; }
