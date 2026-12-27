@@ -72,9 +72,9 @@ async function callAIText({ systemPrompt, userPrompt, imageDataUrl, jsonMode = f
         continue;
       }
 
-      if (res.status === 404) {
+      if (res.status === 404 || res.status === 429 || res.status === 503) {
         const text = await res.text().catch(() => '');
-        lastErr = new Error(`Gemini model ${model} unavailable (404): ${text.slice(0, 140)}`);
+        lastErr = new Error(`Gemini model ${model} unavailable (${res.status}): ${text.slice(0, 140)}`);
         continue;
       }
 
