@@ -44,9 +44,9 @@ async function callAIText({ systemPrompt, userPrompt, imageDataUrl, jsonMode = f
 
     const candidates = [
       process.env.GEMINI_MODEL,
-      'gemini-3.8-flash',
       'gemini-3.5-flash-lite',
       'gemini-flash-latest',
+      'gemini-3.8-flash',
       'gemini-helium',
       'gemini-2.5-flash',
     ].filter(Boolean);
@@ -59,11 +59,18 @@ async function callAIText({ systemPrompt, userPrompt, imageDataUrl, jsonMode = f
     let lastErr = null;
     for (const model of candidates) {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
+      let res;
+      try {
+        res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(12000),
+        });
+      } catch (fetchErr) {
+        lastErr = new Error(`Gemini request timed out or failed for ${model}: ${fetchErr.message}`);
+        continue;
+      }
 
       if (res.status === 404) {
         const text = await res.text().catch(() => '');

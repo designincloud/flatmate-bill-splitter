@@ -1449,23 +1449,29 @@
         state.scanDraft.phase = 'scanning';
         state.scanDraft.error = '';
         render();
-        const result = await AI.scanReceiptPhoto(file);
-        if (!result.ok) {
-          state.scanDraft.phase = 'error';
-          state.scanDraft.error = result.error;
+        try {
+          const result = await AI.scanReceiptPhoto(file);
+          if (!result.ok) {
+            state.scanDraft.phase = 'error';
+            state.scanDraft.error = result.error;
+            render();
+            return;
+          }
+          const attached = AI.attachSuggestions(result.result, state.db);
+          state.scanDraft.phase = 'review';
+          state.scanDraft.store = attached.store || '';
+          state.scanDraft.category = S.normalizeCategory(attached.category);
+          state.scanDraft.date = attached.date || S.todayISO();
+          state.scanDraft.totalStr = attached.totalPaise ? M.paiseToInput(attached.totalPaise) : '';
+          state.scanDraft.items = attached.items || [];
+          S.logAIActivity('receipt_scan', null);
+          state.db = S.loadDB();
           render();
-          return;
+        } catch (err) {
+          state.scanDraft.phase = 'error';
+          state.scanDraft.error = err.message || 'Could not read receipt. Please try again.';
+          render();
         }
-        const attached = AI.attachSuggestions(result.result, state.db);
-        state.scanDraft.phase = 'review';
-        state.scanDraft.store = attached.store || '';
-        state.scanDraft.category = S.normalizeCategory(attached.category);
-        state.scanDraft.date = attached.date || S.todayISO();
-        state.scanDraft.totalStr = attached.totalPaise ? M.paiseToInput(attached.totalPaise) : '';
-        state.scanDraft.items = attached.items || [];
-        S.logAIActivity('receipt_scan', null);
-        state.db = S.loadDB();
-        render();
       });
     }
 
