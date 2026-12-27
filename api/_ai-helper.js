@@ -5,8 +5,10 @@
  */
 
 function getAIConfig() {
+  const gatewayKey = process.env.AI_GATEWAY_API_KEY || '';
   const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '';
   const openaiKey = process.env.OPENAI_API_KEY || '';
+  if (gatewayKey) return { configured: true, provider: 'vercel-ai-gateway', apiKey: gatewayKey };
   if (geminiKey) return { configured: true, provider: 'gemini', apiKey: geminiKey };
   if (openaiKey) return { configured: true, provider: 'openai', apiKey: openaiKey };
   return { configured: false, provider: null, apiKey: '' };
@@ -69,7 +71,13 @@ async function callAIText({ systemPrompt, userPrompt, imageDataUrl, jsonMode = f
     return out;
   }
 
-  // OpenAI fallback
+  // Vercel AI Gateway or OpenAI
+  const isGateway = cfg.provider === 'vercel-ai-gateway';
+  const endpoint = isGateway
+    ? 'https://ai-gateway.vercel.sh/v1/chat/completions'
+    : 'https://api.openai.com/v1/chat/completions';
+  const model = isGateway ? 'google/gemini-2.5-flash' : 'gpt-4o-mini';
+
   const userContent = imageDataUrl
     ? [
         { type: 'text', text: userPrompt },
@@ -77,14 +85,14 @@ async function callAIText({ systemPrompt, userPrompt, imageDataUrl, jsonMode = f
       ]
     : userPrompt;
 
-  const res = await fetch('https://api.openai.com/v1/chat/completions', {
+  const res = await fetch(endpoint, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${cfg.apiKey}`,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: 'gpt-4o-mini',
+      model,
       ...(jsonMode ? { response_format: { type: 'json_object' } } : {}),
       messages: [
         { role: 'system', content: systemPrompt },
@@ -95,7 +103,7 @@ async function callAIText({ systemPrompt, userPrompt, imageDataUrl, jsonMode = f
 
   if (!res.ok) {
     const text = await res.text().catch(() => '');
-    const err = new Error(`OpenAI API error (${res.status}): ${text.slice(0, 160)}`);
+    const err = new Error(`${isGateway ? 'Vercel AI Gateway' : 'OpenAI'} error (${res.status}): ${text.slice(0, 160)}`);
     err.statusCode = 502;
     throw err;
   }

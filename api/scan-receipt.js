@@ -36,7 +36,24 @@ module.exports = async function handler(req, res) {
       jsonMode: true,
     });
 
-    const parsed = JSON.parse(raw);
+    const cleaned = String(raw)
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+
+    let parsed;
+    try {
+      parsed = JSON.parse(cleaned);
+    } catch {
+      const match = cleaned.match(/\{[\s\S]*\}/);
+      if (!match) {
+        return res.status(422).json({
+          error: 'Could not read receipt details from this image. Please try a clearer photo or enter manually.',
+        });
+      }
+      parsed = JSON.parse(match[0]);
+    }
     return res.status(200).json(parsed);
   } catch (err) {
     const status = err.statusCode || 500;

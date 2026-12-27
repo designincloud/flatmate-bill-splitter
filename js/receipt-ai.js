@@ -309,6 +309,45 @@
    *
    * Returns { ok, result?, error?, requiresManualOrSample? }.
    */
+  async function compressImageToDataUrl(file, maxDim = 1600, quality = 0.82) {
+    const rawDataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error('Could not read the image file.'));
+      reader.readAsDataURL(file);
+    });
+
+    if (typeof document === 'undefined' || typeof Image === 'undefined') {
+      return rawDataUrl;
+    }
+
+    return await new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          let { width, height } = img;
+          if (width <= maxDim && height <= maxDim && rawDataUrl.length < 1_500_000) {
+            resolve(rawDataUrl);
+            return;
+          }
+          const scale = Math.min(1, maxDim / Math.max(width, height));
+          const targetW = Math.max(1, Math.round(width * scale));
+          const targetH = Math.max(1, Math.round(height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        } catch {
+          resolve(rawDataUrl);
+        }
+      };
+      img.onerror = () => resolve(rawDataUrl);
+      img.src = rawDataUrl;
+    });
+  }
+
   async function scanReceiptPhoto(file) {
     if (!file) {
       return { ok: false, error: 'No photo selected.' };
@@ -320,12 +359,7 @@
     const endpoint = global.RECEIPT_AI_ENDPOINT || '/api/scan-receipt';
     if (endpoint) {
       try {
-        const dataUrl = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = () => reject(new Error('Could not read the image file.'));
-          reader.readAsDataURL(file);
-        });
+        const dataUrl = await compressImageToDataUrl(file);
 
         const response = await fetch(endpoint, {
           method: 'POST',
