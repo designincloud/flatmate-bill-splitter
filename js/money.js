@@ -320,11 +320,78 @@
   }
 
   /**
-   * Build the WhatsApp reminder message for a pending transfer.
+   * Split an integer paise amount by percentages for each participant.
+   * Validates that percentages sum to 100% (within 0.01% tolerance) and allocates
+   * integer paise deterministically via largest-remainder so the sum equals totalPaise.
+   * Returns { valid, sumPercentage, shares: [{ member_id, amount, percentage }] }.
+   */
+  function splitByPercentage(totalPaise, entries) {
+    const total = Math.round(totalPaise);
+    const clean = (entries || []).map((e) => ({
+      member_id: e.member_id,
+      percentage: Number(e.percentage) || 0,
+    }));
+    if (clean.length === 0) {
+      return { valid: false, sumPercentage: 0, shares: [], error: 'Select at least one participant.' };
+    }
+    if (clean.some((e) => e.percentage < 0 || Number.isNaN(e.percentage))) {
+      return { valid: false, sumPercentage: 0, shares: [], error: 'Percentages cannot be negative.' };
+    }
+    const sumPercentage = Math.round(clean.reduce((acc, e) => acc + e.percentage, 0) * 100) / 100;
+    if (Math.abs(sumPercentage - 100) > 0.01) {
+      return {
+        valid: false,
+        sumPercentage,
+        shares: [],
+        error: `Percentages must add up to 100% (currently ${sumPercentage}%).`,
+      };
+    }
+
+    const weights = {};
+    for (const e of clean) weights[e.member_id] = e.percentage;
+    const allocated = allocateProportional(total, weights);
+    const shares = clean.map((e) => ({
+      member_id: e.member_id,
+      amount: allocated[e.member_id] || 0,
+      percentage: e.percentage,
+    }));
+    return { valid: true, sumPercentage, shares, error: null };
+  }
+
+  /**
+   * Validate custom rupee amounts (in integer paise) against totalPaise.
+   */
+  function validateCustomAmounts(totalPaise, entries) {
+    const total = Math.round(totalPaise);
+    const clean = (entries || []).map((e) => ({
+      member_id: e.member_id,
+      amount: Math.round(e.amount || 0),
+    }));
+    if (clean.length === 0) {
+      return { valid: false, sumPaise: 0, diffPaise: total, error: 'Select at least one participant.' };
+    }
+    if (clean.some((e) => e.amount < 0)) {
+      return { valid: false, sumPaise: 0, diffPaise: total, error: 'Amounts cannot be negative.' };
+    }
+    const sumPaise = clean.reduce((acc, e) => acc + e.amount, 0);
+    const diffPaise = total - sumPaise;
+    if (diffPaise !== 0) {
+      return {
+        valid: false,
+        sumPaise,
+        diffPaise,
+        error: `Custom amounts must equal ${formatPaise(total)} (currently ${formatPaise(sumPaise)}).`,
+      };
+    }
+    return { valid: true, sumPaise, diffPaise: 0, shares: clean, error: null };
+  }
+
+  /**
+   * Build the WhatsApp / copyable reminder message for a pending transfer.
    */
   function buildWhatsAppMessage(debtorName, amountPaise) {
     const amtStr = formatPaise(amountPaise);
-    return `Hi ${debtorName}, a gentle reminder: ${amtStr} is pending for our flat expenses. Could you UPI it when you get a chance? Thanks!`;
+    return `Hey ${debtorName}! Just a friendly reminder that ${amtStr} is pending for our shared flat expenses. Whenever convenient, please settle it. Thanks!`;
   }
 
   const MoneyEngine = {
@@ -334,6 +401,8 @@
     formatIndianNumber,
     paiseToInput,
     splitEqual,
+    splitByPercentage,
+    validateCustomAmounts,
     allocateProportional,
     calculateItemizedShares,
     calculateBalances,

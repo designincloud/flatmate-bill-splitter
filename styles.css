@@ -1,24 +1,31 @@
-/* Bill Splitter for flatmates — Clean, calm, mobile-first design system
- * White background, single teal accent, green = you get, red = you owe (always with words)
+/* FlatMate – Bill Splitter — Clean, modern SaaS design system (mobile-first)
+ * Primary: Deep forest green (#183D32) | Secondary: Soft mint green (#DDECE4)
+ * Background: Off-white (#F5F7F4) | Cards: White (#FFFFFF) | Accent: Medium green (#427A61)
  */
 
 :root {
   --bg: #FFFFFF;
-  --bg-page: #F2F5F5;
-  --surface: #F8FAFA;
-  --surface-hover: #F1F5F5;
-  --border: #E5EAEA;
-  --border-strong: #D0D9D9;
+  --bg-page: #F5F7F4;
+  --surface: #F9FAF8;
+  --surface-hover: #EFF4F0;
+  --border: #E2E8E4;
+  --border-strong: #C8D4CD;
 
-  --text: #132020;
-  --text-secondary: #4D6060;
-  --text-muted: #768888;
+  --text: #1A2421;
+  --text-secondary: #485852;
+  --text-muted: #6E7E78;
 
-  /* Single teal accent */
-  --teal: #0D9488;
-  --teal-hover: #0F766E;
-  --teal-soft: #F0FDFA;
-  --teal-border: #99F6E4;
+  /* Deep forest green + soft mint + medium green accent */
+  --primary: #183D32;
+  --primary-hover: #112D25;
+  --secondary: #DDECE4;
+  --accent: #427A61;
+
+  /* Alias existing tokens to the new palette */
+  --teal: #183D32;
+  --teal-hover: #112D25;
+  --teal-soft: #DDECE4;
+  --teal-border: #B5D4C3;
 
   /* Semantic balance colors (always paired with text labels) */
   --get: #15803D;
@@ -39,13 +46,13 @@
   --radius-xl: 22px;
   --radius-pill: 999px;
 
-  --shadow-sm: 0 1px 2px rgba(19, 32, 32, 0.05);
-  --shadow-md: 0 4px 14px rgba(19, 32, 32, 0.07);
-  --shadow-fab: 0 8px 22px rgba(13, 148, 136, 0.28);
-  --shadow-frame: 0 10px 40px rgba(19, 32, 32, 0.08);
+  --shadow-sm: 0 1px 2px rgba(24, 61, 50, 0.05);
+  --shadow-md: 0 4px 14px rgba(24, 61, 50, 0.08);
+  --shadow-fab: 0 8px 22px rgba(24, 61, 50, 0.28);
+  --shadow-frame: 0 10px 40px rgba(24, 61, 50, 0.08);
 
   --nav-height: 68px;
-  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif;
+  --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
 *, *::before, *::after {
@@ -66,16 +73,17 @@ html, body {
 
 .app-shell {
   position: relative;
-  max-width: 480px;
+  max-width: 520px;
   min-height: 100vh;
   margin: 0 auto;
-  background: var(--bg);
+  background: var(--bg-page);
   display: flex;
   flex-direction: column;
 }
 
-@media (min-width: 520px) {
+@media (min-width: 768px) {
   .app-shell {
+    max-width: 720px;
     box-shadow: var(--shadow-frame);
     border-left: 1px solid var(--border);
     border-right: 1px solid var(--border);
@@ -1246,4 +1254,264 @@ html, body {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* --- FlatMate SaaS Enhancements --- */
+.bottom-nav,
+.fab-wrap {
+  max-width: 520px;
+}
+
+@media (min-width: 768px) {
+  .bottom-nav,
+  .fab-wrap {
+    max-width: 720px;
+  }
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+@media (min-width: 640px) {
+  .summary-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.summary-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 13px 14px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.summary-card.highlight {
+  background: var(--secondary);
+  border-color: var(--teal-border);
+}
+
+.summary-card-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.summary-card-val {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.summary-card-val.get {
+  color: var(--get);
+}
+
+.summary-card-val.owe {
+  color: var(--owe);
+}
+
+.quick-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.quick-action-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.quick-action-btn:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+.quick-action-btn.primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #FFFFFF;
+}
+
+.quick-action-btn.primary:hover {
+  background: var(--primary-hover);
+}
+
+.badge-manager {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--secondary);
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.filter-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+@media (max-width: 460px) {
+  .filter-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.select-sm {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.ai-panel {
+  background: var(--bg);
+  border: 1px solid var(--teal-border);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: var(--shadow-sm);
+}
+
+.ai-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ai-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--secondary);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ai-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.ai-msg {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.ai-msg.user {
+  align-self: flex-end;
+  background: var(--primary);
+  color: #FFFFFF;
+  max-width: 85%;
+}
+
+.ai-msg.assistant {
+  align-self: flex-start;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  max-width: 92%;
+}
+
+.ai-msg.error {
+  align-self: flex-start;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--warn);
+}
+
+.ai-prompts-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.ai-prompts-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.ai-prompt-chip {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ai-prompt-chip:hover {
+  border-color: var(--accent);
+  color: var(--primary);
+}
+
+.tone-pills {
+  display: flex;
+  gap: 6px;
+}
+
+.tone-pill {
+  flex: 1;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+}
+
+.tone-pill.active {
+  background: var(--secondary);
+  border-color: var(--primary);
+  color: var(--primary);
 }

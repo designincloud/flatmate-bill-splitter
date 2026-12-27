@@ -11,15 +11,26 @@
   const MEMBER_KEY = 'flatmate_bill_splitter_me_v1';
 
   const CATEGORIES = [
-    { id: 'Rent', label: 'Rent', icon: 'home' },
+    { id: 'Groceries', label: 'Groceries', icon: 'bag' },
     { id: 'Electricity', label: 'Electricity', icon: 'bolt' },
-    { id: 'Grocery', label: 'Grocery', icon: 'bag' },
-    { id: 'Food order', label: 'Food order', icon: 'utensils' },
+    { id: 'Rent', label: 'Rent', icon: 'home' },
     { id: 'Wi-Fi', label: 'Wi-Fi', icon: 'wifi' },
-    { id: 'Laundry', label: 'Laundry', icon: 'shirt' },
+    { id: 'Food', label: 'Food', icon: 'utensils' },
     { id: 'Cleaning', label: 'Cleaning', icon: 'sparkles' },
-    { id: 'Misc', label: 'Misc', icon: 'tag' },
+    { id: 'Transport', label: 'Transport', icon: 'car' },
+    { id: 'Other', label: 'Other', icon: 'tag' },
   ];
+
+  function normalizeCategory(cat) {
+    const map = {
+      Grocery: 'Groceries',
+      'Food order': 'Food',
+      Misc: 'Other',
+      Laundry: 'Other',
+    };
+    const mapped = map[cat] || cat;
+    return CATEGORIES.some((c) => c.id === mapped) ? mapped : 'Other';
+  }
 
   function uid(prefix) {
     const rand = Math.random().toString(36).slice(2, 8);
@@ -54,12 +65,13 @@
 
   function emptyDB() {
     return {
-      flat: null,       // { id, name, invite_code, created_at }
-      members: [],      // { id, flat_id, name, created_at }[]
+      flat: null,       // { id, name, invite_code, created_by, created_at }
+      members: [],      // { id, flat_id, name, is_manager, created_at }[]
       expenses: [],     // { id, flat_id, description, category, amount, date, paid_by, split_type, created_by, subtotal, tax_fee, discount, created_at }[]
-      shares: [],       // { id, expense_id, member_id, amount }[]
+      shares: [],       // { id, expense_id, member_id, amount, percentage? }[]
       items: [],        // { id, expense_id, name, price, assigned_member_ids }[]
       payments: [],     // { id, flat_id, from_member_id, to_member_id, amount, date, status, created_at }[]
+      ai_activity: [],  // { id, activity_type, related_expense_id, created_at }[]
     };
   }
 
@@ -96,10 +108,13 @@
     return {
       flat: parsed.flat || null,
       members: Array.isArray(parsed.members) ? parsed.members : [],
-      expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
+      expenses: Array.isArray(parsed.expenses)
+        ? parsed.expenses.map((e) => ({ ...e, category: normalizeCategory(e.category) }))
+        : [],
       shares: Array.isArray(parsed.shares) ? parsed.shares : [],
       items: Array.isArray(parsed.items) ? parsed.items : [],
       payments: Array.isArray(parsed.payments) ? parsed.payments : [],
+      ai_activity: Array.isArray(parsed.ai_activity) ? parsed.ai_activity : [],
     };
   }
 
@@ -131,7 +146,8 @@
 
   /**
    * Create a new flat with your name and flatmates' names.
-   * Returns { flat, members, currentMemberId }.
+   * Marks creator as flat manager (created_by).
+   * Returns { db, flat, members, currentMemberId }.
    */
   function createFlat(flatName, yourName, flatmateNames) {
     const cleanFlat = String(flatName || '').trim();
@@ -143,20 +159,24 @@
     if (!cleanFlat) throw new Error('Please enter a flat name.');
     if (!cleanYou) throw new Error('Please enter your name.');
     if (others.length < 1) throw new Error('Add at least one flatmate to split bills with.');
+    if (others.length > 3) throw new Error('MVP supports up to 4 flatmates total.');
 
     const now = new Date().toISOString();
+    const creatorId = uid('mem0');
     const flat = {
       id: uid('flat'),
       name: cleanFlat,
       invite_code: generateInviteCode(),
+      created_by: creatorId,
       created_at: now,
     };
 
     const allNames = [cleanYou, ...others];
     const members = allNames.map((name, idx) => ({
-      id: uid(`mem${idx}`),
+      id: idx === 0 ? creatorId : uid(`mem${idx}`),
       flat_id: flat.id,
       name,
+      is_manager: idx === 0,
       created_at: now,
     }));
 
@@ -167,6 +187,87 @@
     setCurrentMemberId(members[0].id);
 
     return { db, flat, members, currentMemberId: members[0].id };
+  }
+
+  /**
+   * Join an existing flat by validating the invitation code and flatmate name.
+   * If the name matches an existing member (case-insensitive), signs into that member.
+   * Otherwise adds the user as a new member (up to 4 flatmates).
+   */
+  function joinFlat(inviteCode, memberName) {
+    const code = String(inviteCode || '').trim().toUpperCase();
+    const cleanName = String(memberName || '').trim();
+    if (!code) throw new Error('Please enter an invitation code.');
+    if (!cleanName) throw new Error('Please enter your name.');
+
+    const db = loadDB();
+    if (!db.flat) {
+      throw new Error('No active flat found for this invitation code. Ask your flatmate to share the invite from this device or create a new flat.');
+    }
+    if (String(db.flat.invite_code || '').toUpperCase() !== code) {
+      throw new Error('Invalid invitation code. Please check the code and try again.');
+    }
+
+    const existing = db.members.find((m) => m.name.toLowerCase() === cleanName.toLowerCase());
+    if (existing) {
+      setCurrentMemberId(existing.id);
+      return { db, flat: db.flat, member: existing, currentMemberId: existing.id, joinedAsExisting: true };
+    }
+
+    if (db.members.length >= 4) {
+      throw new Error('This flat already has 4 members. Select your existing name from the member list instead.');
+    }
+
+    const member = {
+      id: uid(`mem${db.members.length}`),
+      flat_id: db.flat.id,
+      name: cleanName,
+      is_manager: false,
+      created_at: new Date().toISOString(),
+    };
+    db.members.push(member);
+    saveDB(db);
+    setCurrentMemberId(member.id);
+    return { db, flat: db.flat, member, currentMemberId: member.id, joinedAsExisting: false };
+  }
+
+  /**
+   * Manually add a flatmate to the active flat (up to 4 members for MVP).
+   */
+  function addMember(name) {
+    const cleanName = String(name || '').trim();
+    if (!cleanName) throw new Error('Please enter a flatmate name.');
+    const db = loadDB();
+    if (!db.flat) throw new Error('No flat found.');
+    if (db.members.length >= 4) throw new Error('MVP supports up to 4 flatmates per flat.');
+    if (db.members.some((m) => m.name.toLowerCase() === cleanName.toLowerCase())) {
+      throw new Error(`${cleanName} is already in this flat.`);
+    }
+    const member = {
+      id: uid(`mem${db.members.length}`),
+      flat_id: db.flat.id,
+      name: cleanName,
+      is_manager: false,
+      created_at: new Date().toISOString(),
+    };
+    db.members.push(member);
+    saveDB(db);
+    return { db, member };
+  }
+
+  /**
+   * Log an AI activity event (optional table).
+   */
+  function logAIActivity(activityType, relatedExpenseId) {
+    const db = loadDB();
+    db.ai_activity.push({
+      id: uid('ai'),
+      activity_type: String(activityType || 'unknown'),
+      related_expense_id: relatedExpenseId || null,
+      created_at: new Date().toISOString(),
+    });
+    saveDB(db);
+    return db;
   }
 
   /**
@@ -185,6 +286,7 @@
       expense_id: expenseId,
       member_id: s.member_id,
       amount: Math.round(s.amount),
+      percentage: s.percentage !== undefined && s.percentage !== null ? Number(s.percentage) : null,
     }));
 
     const shareSum = shares.reduce((acc, s) => acc + s.amount, 0);
@@ -192,15 +294,16 @@
       throw new Error(`Shares must add up to total (${shareSum} vs ${amount} paise).`);
     }
 
+    const category = normalizeCategory(payload.category || 'Other');
     const expense = {
       id: expenseId,
       flat_id: db.flat.id,
-      description: String(payload.description || '').trim() || payload.category || 'Expense',
-      category: payload.category || 'Misc',
+      description: String(payload.description || '').trim() || category || 'Expense',
+      category,
       amount,
       date: payload.date || todayISO(),
       paid_by: payload.paid_by,
-      split_type: payload.split_type || 'equal', // 'equal' | 'custom' | 'itemized'
+      split_type: payload.split_type || 'equal', // 'equal' | 'participants' | 'custom_amount' | 'custom_percent' | 'itemized'
       created_by: payload.created_by || getCurrentMemberId() || payload.paid_by,
       subtotal: payload.subtotal !== undefined ? Math.round(payload.subtotal) : amount,
       tax_fee: payload.tax_fee ? Math.round(payload.tax_fee) : 0,
@@ -239,6 +342,7 @@
       expense_id: expenseId,
       member_id: s.member_id,
       amount: Math.round(s.amount),
+      percentage: s.percentage !== undefined && s.percentage !== null ? Number(s.percentage) : null,
     }));
 
     const shareSum = shares.reduce((acc, s) => acc + s.amount, 0);
@@ -247,10 +351,11 @@
     }
 
     const existing = db.expenses[idx];
+    const category = normalizeCategory(payload.category || existing.category);
     const updated = {
       ...existing,
-      description: String(payload.description || '').trim() || payload.category || 'Expense',
-      category: payload.category || existing.category,
+      description: String(payload.description || '').trim() || category || 'Expense',
+      category,
       amount,
       date: payload.date || existing.date,
       paid_by: payload.paid_by || existing.paid_by,
@@ -492,12 +597,16 @@
 
   const FlatStore = {
     CATEGORIES,
+    normalizeCategory,
     todayISO,
     loadDB,
     saveDB,
     getCurrentMemberId,
     setCurrentMemberId,
     createFlat,
+    joinFlat,
+    addMember,
+    logAIActivity,
     addExpense,
     updateExpense,
     deleteExpense,

@@ -317,8 +317,7 @@
       return { ok: false, error: 'Please upload a photo (JPG, PNG, or WebP).' };
     }
 
-    // If a live AI backend endpoint (e.g. Lovable AI / Gemini Vision edge function) is wired:
-    const endpoint = global.RECEIPT_AI_ENDPOINT || '';
+    const endpoint = global.RECEIPT_AI_ENDPOINT || '/api/scan-receipt';
     if (endpoint) {
       try {
         const dataUrl = await new Promise((resolve, reject) => {
@@ -334,17 +333,17 @@
           body: JSON.stringify({ imageDataUrl: dataUrl }),
         });
 
+        const json = await response.json().catch(() => ({}));
         if (!response.ok) {
-          throw new Error(`AI scan failed (HTTP ${response.status}).`);
+          throw new Error(json.error || `AI scan failed (HTTP ${response.status}).`);
         }
 
-        const json = await response.json();
         return {
           ok: true,
           result: {
             store: json.store || json.description || 'Receipt expense',
             category: json.category || guessCategory(json.store, json.items),
-            date: json.date || global.FlatStore.todayISO(),
+            date: json.date || (global.FlatStore ? global.FlatStore.todayISO() : ''),
             items: Array.isArray(json.items)
               ? json.items.map((it) => ({
                   name: String(it.name || '').trim(),
@@ -353,14 +352,16 @@
               : [],
             taxFeePaise: global.MoneyEngine.rupeesToPaise(json.taxFee) ?? Math.round(json.taxFeePaise || 0),
             discountPaise: global.MoneyEngine.absRupeesToPaise(json.discount ?? 0) || Math.round(json.discountPaise || 0),
-            totalPaise: global.MoneyEngine.rupeesToPaise(json.total) ?? Math.round(json.totalPaise || 0),
+            totalPaise: json.total !== null && json.total !== undefined
+              ? (global.MoneyEngine.rupeesToPaise(json.total) ?? Math.round(json.totalPaise || 0))
+              : 0,
             mode: 'live_ai',
           },
         };
       } catch (err) {
         return {
           ok: false,
-          error: `Couldn't reach AI receipt scanning (${err.message}). You can paste receipt text, try a sample receipt, or enter manually.`,
+          error: `${err.message} Your photo was NOT stored. You can enter the expense manually or paste receipt text.`,
           requiresManualOrSample: true,
         };
       }
