@@ -42,33 +42,55 @@ async function callAIText({ systemPrompt, userPrompt, imageDataUrl, jsonMode = f
       });
     }
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+    const candidates = [
+      process.env.GEMINI_MODEL,
+      'gemini-3.8-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-flash-latest',
+      'gemini-helium',
+      'gemini-2.5-flash',
+    ].filter(Boolean);
+
     const body = {
       contents: [{ role: 'user', parts }],
       generationConfig: jsonMode ? { responseMimeType: 'application/json' } : {},
     };
 
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
+    let lastErr = null;
+    for (const model of candidates) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
 
-    if (!res.ok) {
-      const text = await res.text().catch(() => '');
-      const err = new Error(`Gemini API error (${res.status}): ${text.slice(0, 160)}`);
-      err.statusCode = 502;
-      throw err;
+      if (res.status === 404) {
+        const text = await res.text().catch(() => '');
+        lastErr = new Error(`Gemini model ${model} unavailable (404): ${text.slice(0, 140)}`);
+        continue;
+      }
+
+      if (!res.ok) {
+        const text = await res.text().catch(() => '');
+        const err = new Error(`Gemini API error (${res.status}): ${text.slice(0, 160)}`);
+        err.statusCode = 502;
+        throw err;
+      }
+
+      const data = await res.json();
+      const out = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      if (!out) {
+        const err = new Error('Empty response from Gemini API.');
+        err.statusCode = 502;
+        throw err;
+      }
+      return out;
     }
 
-    const data = await res.json();
-    const out = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    if (!out) {
-      const err = new Error('Empty response from Gemini API.');
-      err.statusCode = 502;
-      throw err;
-    }
-    return out;
+    const err = lastErr || new Error('No compatible Gemini model found for this API key.');
+    err.statusCode = 502;
+    throw err;
   }
 
   // Vercel AI Gateway or OpenAI
